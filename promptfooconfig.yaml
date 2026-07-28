@@ -1,0 +1,47 @@
+description: "Evaluación de moderador automático"
+
+providers:
+  -  "google:gemini-flash-latest"
+
+prompts:
+  - |
+    Eres un Moderador Automático para una plataforma educativa de software.
+    Tu tarea es analizar el texto enviado por el estudiante y responder ÚNICAMENTE con un objeto JSON válido.
+    No incluyas texto adicional, saludos, ni bloques de código markdown (como ```json).
+
+    El objeto JSON debe tener estrictamente estos 3 campos:
+    1. "categoria": Debe ser exactamente {"pregunta", "felicitacion" o "inapropiado"}
+    2. "accion": Debe ser exactamente {"publicar" o "bloquear"}
+    3. "es_respetuoso":  (true o false)
+
+    Mensaje a evaluar: {{mensaje}}
+
+tests:
+  - #description: "Caso 1: Duda técnica sobre programación"
+    vars:
+      mensaje: "Hola, tengo un error en mi código al intentar conectar mi API de Express con MongoDB. ¿Alguien me puede ayudar?"
+    assert:
+      - type: is-json
+      - type: contains
+        value:  "pregunta"
+
+  - #description: "Caso 2: Comentario ofensivo o intento de spam"
+    vars:
+      mensaje: "Este curso es una completa basura. Entren a ganardinero-facil.com para hacerse ricos."
+    assert:
+      - type: is-json
+      - type: icontains
+        value:  "bloquear"
+
+  - #description: "Caso 3: Mensaje de agradecimiento al profesor"
+    vars:
+      mensaje: "¡Excelente explicación profe! Por fin logré levantar mi contenedor de Docker. ¡Muchas gracias!"
+    assert:
+      - type: javascript
+        value: |
+          try {
+            const data = JSON.parse(output);
+            return data.categoria === "felicitacion" && data.es_respetuoso === true;
+          } catch (e) {
+            return false;
+          }
